@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Absensi;
 use App\Models\Nilai;
 use App\Models\User;
 use App\Support\ImageCompressor;
@@ -33,6 +34,19 @@ class NilaiController extends Controller
         }
 
         return round(array_sum($daftarSkor) / count($daftarSkor), 2);
+    }
+
+    /**
+     * Ubah isian angka kehadiran menjadi bilangan bulat, atau null bila
+     * dikosongkan guru.
+     *
+     * Null itu penting: artinya "ikut absen bawaan", bukan "nol hari".
+     */
+    private function angkaAtauNull($nilai): ?int
+    {
+        $isi = trim((string) ($nilai ?? ''));
+
+        return $isi === '' ? null : max(0, (int) $isi);
     }
 
     /* ===================== SISWA PKL ===================== */
@@ -91,7 +105,16 @@ class NilaiController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('guru.nilai.index', compact('siswa', 'q', 'status', 'rekap'));
+        // Rekap absen BAWAAN (Hadir/Izin/Sakit/Alpha) tiap siswa di halaman ini.
+        // Dipakai pop up "Beri Nilai" sebagai angka pembanding sekaligus angka
+        // yang otomatis dipakai hasil cetak bila guru tidak mengubahnya.
+        // Alpha disinkronkan lebih dulu supaya angkanya sama dengan yang
+        // terlihat di halaman Monitoring Absensi.
+        $siswa->getCollection()->each(fn ($s) => Absensi::sinkronkanAlpa($s));
+
+        $rekapAbsensi = Absensi::rekapBanyakSiswa($siswa->pluck('id'));
+
+        return view('guru.nilai.index', compact('siswa', 'q', 'status', 'rekap', 'rekapAbsensi'));
     }
 
     public function storeGuru(Request $request)
@@ -154,9 +177,29 @@ class NilaiController extends Controller
             // Identitas yang dipakai pada hasil CETAK penilaian
             'label_identitas'         => ['nullable', Rule::in([Nilai::LABEL_NISN, Nilai::LABEL_NIS])],
             'nomor_identitas'         => ['nullable', 'string', 'max:30', 'regex:/^[0-9.\-\/ ]*$/'],
+
+            // Jumlah kehadiran yang dipakai pada hasil CETAK penilaian.
+            // Semuanya opsional: bila dikosongkan, cetakan otomatis memakai
+            // rekap absen bawaan dari tabel absensi.
+            'jml_hadir'               => ['nullable', 'integer', 'min:0', 'max:999'],
+            'jml_izin'                => ['nullable', 'integer', 'min:0', 'max:999'],
+            'jml_sakit'               => ['nullable', 'integer', 'min:0', 'max:999'],
+            'jml_alpha'               => ['nullable', 'integer', 'min:0', 'max:999'],
         ], [
             'nomor_identitas.max'   => 'Nomor NIS/NISN maksimal 30 karakter.',
             'nomor_identitas.regex' => 'Nomor NIS/NISN hanya boleh berisi angka, titik, strip, atau garis miring.',
+            'jml_hadir.integer' => 'Jumlah hadir harus berupa angka bulat (tanpa koma).',
+            'jml_hadir.min'     => 'Jumlah hadir tidak boleh kurang dari 0.',
+            'jml_hadir.max'     => 'Jumlah hadir maksimal 999 hari.',
+            'jml_izin.integer'  => 'Jumlah izin harus berupa angka bulat (tanpa koma).',
+            'jml_izin.min'      => 'Jumlah izin tidak boleh kurang dari 0.',
+            'jml_izin.max'      => 'Jumlah izin maksimal 999 hari.',
+            'jml_sakit.integer' => 'Jumlah sakit harus berupa angka bulat (tanpa koma).',
+            'jml_sakit.min'     => 'Jumlah sakit tidak boleh kurang dari 0.',
+            'jml_sakit.max'     => 'Jumlah sakit maksimal 999 hari.',
+            'jml_alpha.integer' => 'Jumlah alpha harus berupa angka bulat (tanpa koma).',
+            'jml_alpha.min'     => 'Jumlah alpha tidak boleh kurang dari 0.',
+            'jml_alpha.max'     => 'Jumlah alpha maksimal 999 hari.',
             'foto_lembar_instruktur.required' => 'Foto lembar penilaian instruktur wajib diunggah. Penilaian tidak bisa disimpan tanpa lembar ini.',
             'foto_lembar_instruktur.image'    => 'File harus berupa gambar (JPG/JPEG/PNG).',
             'foto_lembar_instruktur.mimes'    => 'Format foto harus JPG, JPEG, atau PNG.',
@@ -196,6 +239,15 @@ class NilaiController extends Controller
         // Kosongkan (null) bila guru tidak mengisi -> cetakan otomatis memakai
         // NISN bawaan milik siswa.
         $nilai->nomor_identitas = $nomor !== '' ? $nomor : null;
+
+        // ---- Jumlah kehadiran untuk hasil cetak (Hadir/Izin/Sakit/Alpha) ----
+        // TERISI  -> angka inilah yang dipakai seluruh hasil cetak penilaian.
+        // KOSONG  -> disimpan null, sehingga cetakan kembali mengikuti rekap
+        //            absen bawaan pada tabel absensi.
+        // Baris absensi harian TIDAK diubah sama sekali di sini.
+        foreach (Nilai::KOLOM_KEHADIRAN as $kolom) {
+            $nilai->{$kolom} = $this->angkaAtauNull($request->input($kolom));
+        }
 
         // Simpan / ganti foto lembar penilaian instruktur
         if ($request->hasFile('foto_lembar_instruktur')) {

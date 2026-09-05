@@ -324,7 +324,7 @@ class CetakPdfController extends Controller
 
     // ====== 4. NILAI (FK: user_id) ======
     /** Bangun paket data untuk 1 lembar nilai siswa (dipakai cetak satuan & cetak semua). */
-    private function buildNilaiData(User $siswa): ?array
+    private function buildNilaiData(User $siswa, ?array $rekapBawaan = null): ?array
     {
         $nilai = Nilai::where('user_id', $siswa->id)->first();
 
@@ -332,20 +332,15 @@ class CetakPdfController extends Controller
             return null;
         }
 
-        // Rekap kehadiran otomatis dari tabel absensi.
-        // Sebelumnya 3 query COUNT terpisah per siswa; kini cukup 1 query
-        // beragregasi (GROUP BY status) sehingga jauh lebih hemat, terutama
-        // pada endpoint "Cetak Semua" yang memproses banyak siswa.
-        $rekapStatus = Absensi::where('siswa_id', $siswa->id)
-            ->selectRaw('status, COUNT(*) as jml')
-            ->groupBy('status')
-            ->pluck('jml', 'status');
-
-        $kehadiran = [
-            'sakit' => (int) ($rekapStatus['Sakit'] ?? 0),
-            'izin'  => (int) ($rekapStatus['Izin'] ?? 0),
-            'alpha' => (int) ($rekapStatus['Alpha'] ?? 0),
-        ];
+        // Rekap kehadiran yang dicetak.
+        // Aturannya: angka yang diubah guru pada pop up "Beri Nilai" dipakai
+        // lebih dulu, dan bila dikosongkan otomatis mengikuti rekap absen
+        // bawaan dari tabel absensi (1 query beragregasi GROUP BY status,
+        // bukan 4 query COUNT terpisah).
+        $kehadiran = Nilai::kehadiranUntukCetak(
+            $nilai,
+            $rekapBawaan ?? Absensi::rekapSatuSiswa($siswa->id)
+        );
 
         // Tanggal observasi terakhir (jika ada)
         $tanggalObservasi = optional(
@@ -405,9 +400,12 @@ class CetakPdfController extends Controller
 
         $siswas = $query->orderBy('name')->get();
 
+        // Rekap absen bawaan seluruh siswa sekaligus (1 query untuk semua).
+        $rekapSemua = Absensi::rekapBanyakSiswa($siswas->pluck('id'));
+
         $lembar = [];
         foreach ($siswas as $siswa) {
-            $data = $this->buildNilaiData($siswa);
+            $data = $this->buildNilaiData($siswa, $rekapSemua[$siswa->id] ?? null);
 
             // Sebuah lembar dianggap layak cetak bila SALAH SATU sumber nilai
             // sudah terisi:
@@ -585,13 +583,19 @@ public function cetakAbsensiSemua()
         // Pengecekan role dan data siswa dengan helper yang sudah ada
         $siswa = $this->resolveSiswa($siswaId);
 
-        // Mengambil data absensi berdasarkan siswa_id
-        $absensi = Absensi::where('siswa_id', $siswa->id)->get(); 
+        // Rekap absen BAWAAN (Hadir/Izin/Sakit/Alpha) dari tabel absensi.
+        $rekapBawaan = Absensi::rekapSatuSiswa($siswa->id); 
         
-        // Menghitung status absensi (case-insensitive & handle berbagai enum)
-        $sakit = $absensi->filter(fn ($a) => strtolower($a->status) === 'sakit')->count();
-        $ijin  = $absensi->filter(fn ($a) => in_array(strtolower($a->status), ['izin', 'ijin'], true))->count();
-        $alpa  = $absensi->filter(fn ($a) => in_array(strtolower($a->status), ['alpha', 'alpa', 'tanpa keterangan'], true))->count();
+        // Jumlah yang DICETAK: angka ubahan guru pada pop up "Beri Nilai"
+        // dipakai lebih dulu; yang dikosongkan otomatis memakai rekap absen
+        // bawaan di atas.
+        $nilaiSiswa = Nilai::where('user_id', $siswa->id)->first();
+        $kehadiran  = Nilai::kehadiranUntukCetak($nilaiSiswa, $rekapBawaan);
+
+        $hadir = $kehadiran['hadir'];
+        $sakit = $kehadiran['sakit'];
+        $ijin  = $kehadiran['izin'];
+        $alpa  = $kehadiran['alpha'];
 
         // Ambil periode milik siswa ini via relasi belongsTo (kolom periode_id).
         // Fallback ke periode aktif hanya jika siswa belum terdaftar ke periode manapun.
@@ -622,11 +626,13 @@ public function cetakAbsensiSemua()
         // Menyiapkan data array untuk dilempar ke View PDF
         $data = [
             'siswa'                => $siswa,
-            'nilai'                => Nilai::where('user_id', $siswa->id)->first(),
+            'nilai'                => $nilaiSiswa,
             'periodePkl'           => $periodePkl,
+            'hadir'                => $hadir,
             'sakit'                => $sakit,
             'ijin'                 => $ijin,
             'alpa'                 => $alpa,
+            'kehadiran'            => $kehadiran,
             
             // Variabel tambahan yang dikirim langsung ke Blade
             'tahunAjaran'          => $tahunAjaran,
@@ -656,6 +662,9 @@ public function cetakAbsensiSemua()
 
         $siswas = $query->orderBy('name')->get();
 
+        // Rekap absen bawaan seluruh siswa sekaligus (1 query untuk semua).
+        $rekapSemua = Absensi::rekapBanyakSiswa($siswas->pluck('id'));
+
         $lembar = [];
         foreach ($siswas as $siswa) {
             $nilai = Nilai::where('user_id', $siswa->id)->first();
@@ -673,11 +682,14 @@ public function cetakAbsensiSemua()
                 continue;
             }
 
-            // Rekap ketidakhadiran (case-insensitive & handle berbagai enum)
-            $absensi = Absensi::where('siswa_id', $siswa->id)->get();
-            $sakit = $absensi->filter(fn ($a) => strtolower($a->status) === 'sakit')->count();
-            $ijin  = $absensi->filter(fn ($a) => in_array(strtolower($a->status), ['izin', 'ijin'], true))->count();
-            $alpa  = $absensi->filter(fn ($a) => in_array(strtolower($a->status), ['alpha', 'alpa', 'tanpa keterangan'], true))->count();
+            // Jumlah yang DICETAK: angka ubahan guru dipakai lebih dulu, yang
+            // dikosongkan otomatis mengikuti rekap absen bawaan.
+            $kehadiran = Nilai::kehadiranUntukCetak($nilai, $rekapSemua[$siswa->id] ?? null);
+
+            $hadir = $kehadiran['hadir'];
+            $sakit = $kehadiran['sakit'];
+            $ijin  = $kehadiran['izin'];
+            $alpa  = $kehadiran['alpha'];
 
             // Ambil periode milik siswa ini (kolom periode_id), bukan periode aktif global.
             $periodePkl = $siswa->periode ?? PeriodePkl::find($siswa->periode_id);
@@ -700,9 +712,11 @@ public function cetakAbsensiSemua()
             $lembar[] = [
                 'siswa'                => $siswa,
                 'nilai'                => $nilai,
+                'hadir'                => $hadir,
                 'sakit'                => $sakit,
                 'ijin'                 => $ijin,
                 'alpa'                 => $alpa,
+                'kehadiran'            => $kehadiran,
                 'tahunAjaran'          => $tahunAjaran,
                 'namaPerusahaan'       => $namaPerusahaan,
                 'tanggalMulaiFormat'   => $tanggalMulaiFormat,
@@ -743,7 +757,13 @@ public function cetakTemplatePenilaianKosong($siswa_id = null)
         'nip_guru'          => $siswa->guru->nip ?? '-',
         'tanggal_cetak'     => Carbon::now()->locale('id')->translatedFormat('d F Y'),
         'nilai'             => new Nilai(),  // objek kosong -> semua skor kosong
-        'kehadiran'         => $this->rekapAbsensi(Absensi::where('siswa_id', $siswa->id)->get()),
+        // Skor sengaja dikosongkan (lembar untuk diisi instruktur), tetapi
+        // jumlah kehadiran tetap memakai aturan yang sama: angka ubahan guru
+        // bila diisi, kalau kosong ikut rekap absen bawaan.
+        'kehadiran'         => Nilai::kehadiranUntukCetak(
+            Nilai::where('user_id', $siswa->id)->first(),
+            Absensi::rekapSatuSiswa($siswa->id)
+        ),
         'isTemplate'        => true,         // tandai sebagai template kosong
     ];
 

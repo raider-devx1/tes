@@ -247,6 +247,12 @@
                 <span style="font-weight: bold;">Catatan:</span> {{ optional($nilai)->catatan_guru ?? '-' }}
             </div>
 
+            {{-- Susunan tabel ini SENGAJA dibiarkan sama seperti sebelumnya
+                 (Sakit / Ijin / Tanpa Keterangan). Yang berubah hanya sumber
+                 angkanya: bila guru mengisi kolom pengubah pada pop up "Beri
+                 Nilai", angka itulah yang dipakai; bila dikosongkan, otomatis
+                 memakai rekap absen bawaan. Perhitungannya ada di
+                 CetakPdfController + Nilai::kehadiranCetak(). --}}
             <div class="absen-container">
                 <table class="table-absen">
                     <tr>

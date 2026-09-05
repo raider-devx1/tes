@@ -79,6 +79,87 @@ class Absensi extends Model
 
     /*
     |--------------------------------------------------------------------------
+    | REKAP KEHADIRAN (Hadir / Izin / Sakit / Alpha)
+    |--------------------------------------------------------------------------
+    | Dipakai halaman penilaian guru maupun seluruh hasil cetak supaya angka
+    | rekapnya SELALU dihitung dengan cara yang sama.
+    |
+    | Status tersimpan sebagai teks ('Hadir', 'Izin', 'Sakit', 'Alpha'), namun
+    | data lama bisa memakai ejaan lain ('Ijin', 'Alpa', 'Tanpa Keterangan'),
+    | jadi kuncinya dinormalkan lebih dulu agar tidak ada baris yang luput
+    | dihitung.
+    */
+
+    /** Bentuk rekap kosong (semua nol). */
+    public static function rekapKosong(): array
+    {
+        return ['hadir' => 0, 'izin' => 0, 'sakit' => 0, 'alpha' => 0];
+    }
+
+    /** Ubah teks status menjadi kunci rekap. Null bila status tidak dikenali. */
+    public static function kunciRekap(?string $status): ?string
+    {
+        $status = strtolower(trim((string) $status));
+
+        return match (true) {
+            $status === 'hadir'                                            => 'hadir',
+            in_array($status, ['izin', 'ijin'], true)                      => 'izin',
+            $status === 'sakit'                                            => 'sakit',
+            in_array($status, ['alpha', 'alpa', 'tanpa keterangan'], true) => 'alpha',
+            default                                                        => null,
+        };
+    }
+
+    /**
+     * Rekap kehadiran BANYAK siswa sekaligus.
+     *
+     * Hanya SATU query beragregasi (GROUP BY siswa_id, status) untuk seluruh
+     * siswa, bukan 4 query COUNT per siswa. Ini penting di halaman penilaian
+     * guru yang memutar belasan siswa sekaligus.
+     *
+     * @return array<int, array{hadir:int,izin:int,sakit:int,alpha:int}>
+     */
+    public static function rekapBanyakSiswa($siswaIds): array
+    {
+        $ids = collect($siswaIds)->filter()->unique()->values();
+
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        $rekap = [];
+        foreach ($ids as $id) {
+            $rekap[(int) $id] = static::rekapKosong();
+        }
+
+        static::whereIn('siswa_id', $ids)
+            ->selectRaw('siswa_id, status, COUNT(*) as jml')
+            ->groupBy('siswa_id', 'status')
+            ->get()
+            ->each(function ($baris) use (&$rekap) {
+                $kunci = static::kunciRekap($baris->status);
+                $id    = (int) $baris->siswa_id;
+
+                if ($kunci !== null && isset($rekap[$id])) {
+                    $rekap[$id][$kunci] += (int) $baris->jml;
+                }
+            });
+
+        return $rekap;
+    }
+
+    /**
+     * Rekap kehadiran SATU siswa.
+     *
+     * @return array{hadir:int,izin:int,sakit:int,alpha:int}
+     */
+    public static function rekapSatuSiswa($siswaId): array
+    {
+        return static::rekapBanyakSiswa([$siswaId])[(int) $siswaId] ?? static::rekapKosong();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | PENOLAKAN FOTO: batas waktu & status
     |--------------------------------------------------------------------------
     | Aturan yang disepakati:

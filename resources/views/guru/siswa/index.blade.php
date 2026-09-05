@@ -105,8 +105,7 @@
                                     </td>
                                     <td class="px-3 py-3">
                                         <div class="flex flex-wrap justify-center gap-2">
-                                            <a href="{{ route('guru.catatan.index', ['q' => $siswa->nisn]) }}"
-                                               class="rounded-full border-2 border-[#0047d6]/25 bg-white px-3 py-1.5 text-xs font-bold text-[#0047d6] transition hover:bg-[#0047d6]/5">Catatan</a>
+                                          
                                             <a href="{{ route('guru.observasi.index', ['q' => $siswa->nisn]) }}"
                                                class="rounded-full border-2 border-[#0047d6]/25 bg-white px-3 py-1.5 text-xs font-bold text-[#0047d6] transition hover:bg-[#0047d6]/5">Observasi</a>
                                             <a href="{{ route('guru.nilai.index', ['q' => $siswa->nisn]) }}"
@@ -233,8 +232,7 @@
                                     <div class="sticky bottom-0 space-y-2 border-t-2 border-[#0047d6]/15 bg-white px-5 py-4">
                                         <p class="text-xs font-bold uppercase tracking-wide text-[#5b616e]">Aksi Monitoring</p>
                                         <div class="grid grid-cols-2 gap-2">
-                                            <a href="{{ route('guru.catatan.index', ['q' => $siswa->nisn]) }}"
-                                               class="flex items-center justify-center rounded-xl border-2 border-[#0047d6]/25 bg-white px-3 py-2.5 text-xs font-bold text-[#0047d6] transition hover:bg-[#0047d6]/5">Catatan</a>
+                                           
                                             <a href="{{ route('guru.observasi.index', ['q' => $siswa->nisn]) }}"
                                                class="flex items-center justify-center rounded-xl border-2 border-[#0047d6]/25 bg-white px-3 py-2.5 text-xs font-bold text-[#0047d6] transition hover:bg-[#0047d6]/5">Observasi</a>
                                             <a href="{{ route('guru.nilai.index', ['q' => $siswa->nisn]) }}"

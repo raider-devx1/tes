@@ -121,6 +121,10 @@
                 </tbody>
             </table>
 
+            {{-- Susunan tabel ini SENGAJA dibiarkan sama seperti sebelumnya
+                 (Sakit / Ijin / Tanpa Keterangan). Yang berubah hanya sumber
+                 angkanya: mengikuti isian guru pada pop up "Beri Nilai", dan
+                 kolom yang dikosongkan otomatis memakai rekap absen bawaan. --}}
             <table class="hadir">
                 <tr><td class="judul-hadir" colspan="2">Kehadiran :</td></tr>
                 <tr><td>Sakit</td><td>:  {{ $kehadiranArr['sakit'] ?? 0 }}  Hari</td></tr>

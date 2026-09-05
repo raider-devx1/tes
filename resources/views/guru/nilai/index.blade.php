@@ -468,6 +468,153 @@
                                     </p>
                                 </div>
 
+                                {{-- ===== JUMLAH KEHADIRAN UNTUK HASIL CETAK ===== --}}
+                                @php
+                                    // Rekap absen BAWAAN siswa ini (dihitung dari tabel absensi).
+                                    // Hanya untuk dilihat / disalin lewat tombol biru -- TIDAK otomatis
+                                    // mengisi kolom pengubah di bawahnya.
+                                    $absenBawaan = $rekapAbsensi[$s->id] ?? ['hadir' => 0, 'izin' => 0, 'sakit' => 0, 'alpha' => 0];
+
+                                    // Isian kolom pengubah. BAWAANNYA 0 SEMUA (tidak mengikuti absensi).
+                                    // Bila guru pernah menyimpan angka, angka itulah yang muncul; dan
+                                    // bila simpan sedang gagal, isian terakhir guru dipakai apa adanya.
+                                    $kehadiranIsian = [];
+                                    foreach (['hadir', 'izin', 'sakit', 'alpha'] as $kunci) {
+                                        $tersimpan = optional($s->nilai)->{'jml_' . $kunci};
+                                        $isi       = $modalGagal ? old('jml_' . $kunci, $tersimpan) : ($tersimpan ?? 0);
+                                        $kehadiranIsian[$kunci] = ($isi === null) ? '' : (string) $isi;
+                                    }
+
+                                    $kartuKehadiran = [
+                                        'hadir' => ['label' => 'Hadir', 'warna' => '#05b169'],
+                                        'izin'  => ['label' => 'Izin',  'warna' => '#0047d6'],
+                                        'sakit' => ['label' => 'Sakit', 'warna' => '#d98200'],
+                                        'alpha' => ['label' => 'Alpha', 'warna' => '#cf202f'],
+                                    ];
+                                @endphp
+                                <div x-data="{
+                                        bawaan: @js($absenBawaan),
+                                        ubah: @js($kehadiranIsian),
+                                        angka(kunci) {
+                                            const isi = String(this.ubah[kunci] ?? '').trim();
+                                            if (isi === '') return null;
+                                            const n = parseInt(isi, 10);
+                                            return isNaN(n) ? null : Math.max(0, n);
+                                        },
+                                        dicetak(kunci) {
+                                            const n = this.angka(kunci);
+                                            return n === null ? this.bawaan[kunci] : n;
+                                        },
+                                        get adaIsian() {
+                                            return ['hadir', 'izin', 'sakit', 'alpha'].some(k => String(this.ubah[k] ?? '').trim() !== '');
+                                        },
+                                        get semuaKosong() {
+                                            return !this.adaIsian;
+                                        },
+                                        get samaDenganBawaan() {
+                                            return ['hadir', 'izin', 'sakit', 'alpha'].every(k => this.dicetak(k) === this.bawaan[k]);
+                                        },
+                                        get totalBawaan() {
+                                            return this.bawaan.hadir + this.bawaan.izin + this.bawaan.sakit + this.bawaan.alpha;
+                                        },
+                                        get totalCetak() {
+                                            return this.dicetak('hadir') + this.dicetak('izin') + this.dicetak('sakit') + this.dicetak('alpha');
+                                        },
+                                        nolkan() {
+                                            this.ubah = { hadir: '0', izin: '0', sakit: '0', alpha: '0' };
+                                        },
+                                        salinBawaan() {
+                                            this.ubah = {
+                                                hadir: String(this.bawaan.hadir),
+                                                izin:  String(this.bawaan.izin),
+                                                sakit: String(this.bawaan.sakit),
+                                                alpha: String(this.bawaan.alpha),
+                                            };
+                                        },
+                                     }"
+                                     class="p-4 bg-[#0047d6]/5 rounded-lg border border-[#0047d6]/25">
+                                    <label class="block text-sm font-bold text-black mb-1">Jumlah Kehadiran pada Hasil Cetak</label>
+                                    <p class="text-xs text-[#5b616e] mb-3">
+                                        Kolom pengubah di bawah <span class="font-bold text-black">bawaannya 0 semua</span> dan tidak otomatis mengikuti absensi.
+                                        <span class="font-bold text-black">Hasil cetak mengikuti angka pada kolom tersebut.</span>
+                                        Kalau ingin memakai rekap absensi siswa, klik tombol biru
+                                        <span class="font-bold text-[#0047d6]">Ikuti absen bawaan</span>.
+                                    </p>
+
+                                    {{-- Baris 1: rekap absen bawaan (hanya untuk dilihat) --}}
+                                    <p class="text-[11px] font-bold uppercase tracking-wide text-[#5b616e] mb-1.5">Absen bawaan siswa</p>
+                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+                                        @foreach ($kartuKehadiran as $kunci => $kartu)
+                                            <div class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-center">
+                                                <p class="text-[11px] font-bold uppercase tracking-wide" style="color: {{ $kartu['warna'] }}">{{ $kartu['label'] }}</p>
+                                                <p class="text-lg font-black text-black leading-tight">{{ $absenBawaan[$kunci] ?? 0 }}</p>
+                                                <p class="text-[10px] text-[#5b616e]">hari</p>
+                                            </div>
+                                        @endforeach
+                                    </div>
+
+                                    {{-- Baris 2: kolom pengubah yang dipakai hasil cetak --}}
+                                    <p class="text-[11px] font-bold uppercase tracking-wide text-[#5b616e] mb-1.5">Jumlah yang dicetak (bawaan 0)</p>
+                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                        @foreach ($kartuKehadiran as $kunci => $kartu)
+                                            <div>
+                                                <label class="block text-xs font-medium text-gray-600 mb-1" for="jml-{{ $kunci }}-{{ $s->id }}">
+                                                    {{ $kartu['label'] }} (hari)
+                                                </label>
+                                                <input type="number" min="0" max="999" step="1" inputmode="numeric"
+                                                       id="jml-{{ $kunci }}-{{ $s->id }}"
+                                                       name="jml_{{ $kunci }}"
+                                                       x-model="ubah.{{ $kunci }}"
+                                                       placeholder="{{ $absenBawaan[$kunci] ?? 0 }}"
+                                                       class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-[#0047d6] focus:ring-[#0047d6] sm:text-sm">
+                                                <p class="mt-1 text-[10px] text-[#5b616e]">
+                                                    Dicetak:
+                                                    <span class="font-bold text-black" x-text="dicetak('{{ $kunci }}')"></span>
+                                                    <span x-show="angka('{{ $kunci }}') === null">(absen bawaan)</span>
+                                                </p>
+                                            </div>
+                                        @endforeach
+                                    </div>
+
+                                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                                        {{-- Tombol BIRU: isi keempat kolom dengan rekap absen bawaan siswa --}}
+                                        <button type="button" @click="salinBawaan()"
+                                                class="rounded-lg bg-[#0047d6] px-3 py-2 text-[11px] font-bold text-white shadow-sm hover:bg-[#0036a6]">
+                                            Ikuti absen bawaan
+                                            (H <span x-text="bawaan.hadir"></span> /
+                                            I <span x-text="bawaan.izin"></span> /
+                                            S <span x-text="bawaan.sakit"></span> /
+                                            A <span x-text="bawaan.alpha"></span>)
+                                        </button>
+                                        {{-- Kosongkan = kembali ke bawaan sistem, yaitu 0 semua --}}
+                                        <button type="button" @click="nolkan()"
+                                                class="rounded-lg bg-white border border-gray-300 px-3 py-2 text-[11px] font-bold text-[#5b616e] hover:bg-gray-100">
+                                            Kosongkan (jadikan 0 semua)
+                                        </button>
+                                    </div>
+
+                                    <p class="text-[11px] text-[#5b616e] mt-2">
+                                        Pratinjau baris cetak:
+                                        <span class="font-bold text-black"
+                                              x-text="'Hadir ' + dicetak('hadir') + ' | Izin ' + dicetak('izin') + ' | Sakit ' + dicetak('sakit') + ' | Alpha ' + dicetak('alpha') + ' (total ' + totalCetak + ' hari)'"></span>
+                                    </p>
+                                    <p class="text-[11px] mt-1">
+                                        <span x-show="!semuaKosong && !samaDenganBawaan" class="font-bold text-[#d98200]">
+                                            Hasil cetak memakai angka pada kolom di atas, bukan absen bawaan.
+                                        </span>
+                                        <span x-show="!semuaKosong && samaDenganBawaan" class="font-bold text-[#0047d6]">
+                                            Angka yang dicetak persis sama dengan absen bawaan siswa.
+                                        </span>
+                                        <span x-show="semuaKosong" class="font-bold text-[#05b169]">
+                                            Semua kolom dibiarkan kosong, jadi hasil cetak mengikuti absen bawaan (total <span x-text="totalBawaan"></span> hari).
+                                        </span>
+                                    </p>
+                                    <p class="text-[11px] text-[#5b616e] mt-1">
+                                        Catatan: mengubah angka di sini <span class="font-bold text-black">tidak mengubah data absensi harian</span> siswa,
+                                        hanya angka yang tercetak pada lembar penilaian.
+                                    </p>
+                                </div>
+
                                 {{-- ===== UPLOAD FOTO LEMBAR INSTRUKTUR (WAJIB) ===== --}}
                                 <div class="p-4 rounded-lg border-2 transition"
                                      :class="fotoOk ? 'bg-[#0047d6]/5 border-[#0047d6]/20' : 'bg-[#cf202f]/5 border-[#cf202f]'">

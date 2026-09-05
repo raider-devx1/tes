@@ -44,6 +44,14 @@ class Nilai extends Model
         'skor_presentasi', 'deskripsi_presentasi',
         'catatan_guru',
 
+        // --- Jumlah kehadiran yang DIPAKAI HASIL CETAK ---
+        // Diisi guru pada pop up "Beri Nilai". Bila dikosongkan (null),
+        // cetakan otomatis memakai rekap absen bawaan dari tabel absensi.
+        'jml_hadir',
+        'jml_izin',
+        'jml_sakit',
+        'jml_alpha',
+
         // Foto lembar penilaian instruktur (diunggah guru)
         'foto_lembar_instruktur',
 
@@ -65,6 +73,12 @@ class Nilai extends Model
         return [
             'ttd_instruktur_at' => 'datetime',
             'ttd_pembimbing_at' => 'datetime',
+
+            // Tetap null bila guru tidak mengisinya (null tidak ikut di-cast).
+            'jml_hadir'         => 'integer',
+            'jml_izin'          => 'integer',
+            'jml_sakit'         => 'integer',
+            'jml_alpha'         => 'integer',
         ];
     }
 
@@ -148,6 +162,102 @@ class Nilai extends Model
         }
 
         return round(array_sum($this->daftar_skor) / count($this->daftar_skor), 2);
+    }
+
+    /* ============ JUMLAH KEHADIRAN UNTUK HASIL CETAK ============ */
+
+    /** Pasangan kunci rekap -> kolom penyimpanan hasil ubahan guru. */
+    public const KOLOM_KEHADIRAN = [
+        'hadir' => 'jml_hadir',
+        'izin'  => 'jml_izin',
+        'sakit' => 'jml_sakit',
+        'alpha' => 'jml_alpha',
+    ];
+
+    /** Pastikan 4 kunci rekap selalu ada dan berupa angka bulat. */
+    public static function rapikanRekap(?array $rekap): array
+    {
+        $rekap = $rekap ?? [];
+        $rapi  = [];
+
+        foreach (array_keys(self::KOLOM_KEHADIRAN) as $kunci) {
+            $rapi[$kunci] = max(0, (int) ($rekap[$kunci] ?? 0));
+        }
+
+        return $rapi;
+    }
+
+    /**
+     * Angka kehadiran yang DIISI GURU pada pop up "Beri Nilai".
+     * Nilai null berarti dibiarkan kosong -> pakai rekap absen bawaan.
+     *
+     * @return array{hadir:?int,izin:?int,sakit:?int,alpha:?int}
+     */
+    public function kehadiranManual(): array
+    {
+        $manual = [];
+
+        foreach (self::KOLOM_KEHADIRAN as $kunci => $kolom) {
+            $angka = $this->{$kolom};
+
+            $manual[$kunci] = ($angka === null || $angka === '') ? null : max(0, (int) $angka);
+        }
+
+        return $manual;
+    }
+
+    /** True bila minimal satu angka kehadiran diubah manual oleh guru. */
+    public function getAdaKehadiranManualAttribute(): bool
+    {
+        foreach ($this->kehadiranManual() as $angka) {
+            if ($angka !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Angka kehadiran yang DIPAKAI HASIL CETAK.
+     *
+     * Aturannya sederhana: pakai angka ubahan guru bila diisi, dan bila
+     * dikosongkan otomatis mengikuti rekap absen bawaan.
+     *
+     * @param  array|null  $bawaan  Rekap absen bawaan. Bila null, dihitung
+     *                              sendiri dari tabel absensi.
+     * @return array{hadir:int,izin:int,sakit:int,alpha:int}
+     */
+    public function kehadiranCetak(?array $bawaan = null): array
+    {
+        $bawaan = static::rapikanRekap($bawaan ?? Absensi::rekapSatuSiswa($this->user_id));
+        $manual = $this->kehadiranManual();
+
+        $hasil = [];
+        foreach (array_keys(self::KOLOM_KEHADIRAN) as $kunci) {
+            $hasil[$kunci] = $manual[$kunci] ?? $bawaan[$kunci];
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Versi statis: aman dipakai walau siswa belum punya baris penilaian
+     * (mis. lembar template kosong).
+     *
+     * @return array{hadir:int,izin:int,sakit:int,alpha:int}
+     */
+    public static function kehadiranUntukCetak(?self $nilai, ?array $bawaan = null, $siswaId = null): array
+    {
+        if ($bawaan === null && $siswaId !== null) {
+            $bawaan = Absensi::rekapSatuSiswa($siswaId);
+        }
+
+        if ($nilai) {
+            return $nilai->kehadiranCetak($bawaan);
+        }
+
+        return static::rapikanRekap($bawaan);
     }
 
     /* ============ TANDA TANGAN UNTUK HASIL CETAK ============ */
