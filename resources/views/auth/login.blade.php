@@ -43,8 +43,7 @@
 
                 {{-- ----- Logo Mobile ----- --}}
                 <a href="{{ url('/') }}" class="lg:hidden flex items-center justify-center gap-2 mb-8">
-                    <div class="w-10 h-10 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold">P</div>
-                    <span class="font-semibold text-lg text-slate-900">SIM PKL</span>
+                    <span class="font-semibold text-lg text-slate-900">LMS PKL</span>
                 </a>
 
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-8">
@@ -128,6 +127,17 @@
                                        focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
                             Masuk
                         </button>
+
+                        {{-- ----- Tombol Kembali ke Dashboard (responsif) ----- --}}
+                        <a href="{{ url('/') }}"
+                           class="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5
+                                  text-slate-700 font-medium hover:bg-slate-100 hover:text-slate-900 transition shadow-sm
+                                  focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+                            </svg>
+                            Kembali ke Halaman Utama
+                        </a>
                     </form>
                 </div>
 

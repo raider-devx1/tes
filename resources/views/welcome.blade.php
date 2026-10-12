@@ -85,9 +85,6 @@
 
             @foreach ($inti as $index => [$judul, $isi])
                 <div class="p-6 rounded-2xl border border-slate-100 bg-white hover:shadow-lg transition text-center">
-                    <div class="mx-auto w-12 h-12 rounded-xl {{ $index % 2 === 0 ? 'bg-blue-50 text-blue-600' : 'bg-[#8B5E34]/10 text-[#8B5E34]' }} flex items-center justify-center mb-4 font-bold text-lg">
-                        {{ substr($judul, 0, 1) }}
-                    </div>
                     <h3 class="font-semibold text-lg text-slate-900">{{ $judul }}</h3>
                     <p class="mt-2 text-slate-600 text-sm leading-relaxed">{{ $isi }}</p>
                 </div>
