@@ -1280,7 +1280,7 @@
                     <h3 class="text-base font-bold text-gray-800" x-text="cetakFormat === 'excel' ? 'Ekspor Rekap Excel' : 'Cetak Rekap PDF'">Cetak Rekap PDF</h3>
                     <button type="button" @click="cetakOpen=false" class="rounded-lg px-2 py-1 text-lg font-bold text-gray-400 hover:bg-gray-100">&times;</button>
                 </div>
-                <p class="mb-4 text-xs text-gray-500">Rekap mencakup siswa PKL aktif yang belum diarsipkan. Filter berikut berlaku untuk PDF dan Excel, terpisah dari filter tabel. PDF maksimal 150 baris dan 15 siswa; Excel maksimal 3.000 baris. Jika melebihi batas, pilih filter lalu ekspor per bagian.</p>
+                <p class="mb-4 text-xs text-gray-500">Rekap mencakup siswa PKL aktif yang belum diarsipkan. Filter berikut berlaku untuk PDF dan Excel, terpisah dari filter tabel. PDF maksimal 150 baris dan 15 siswa; Excel hanya berisi teks tanpa gambar paraf, maksimal 50.000 baris per file. Jika melebihi batas, pilih filter lalu ekspor per bagian.</p>
                 <form method="GET" action="{{ route('cetak.absensi.semua') }}" data-pdf-url="{{ route('cetak.absensi.semua') }}" data-excel-url="{{ route('admin.monitoring.absensi.excel') }}" :action="cetakFormat === 'excel' ? $el.dataset.excelUrl : $el.dataset.pdfUrl" target="_blank" class="space-y-3">
                     <div>
                         <label class="mb-1 block text-xs font-semibold text-gray-600" for="rekap-siswa">Siswa (opsional)</label>

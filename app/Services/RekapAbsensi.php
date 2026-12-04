@@ -13,7 +13,7 @@ class RekapAbsensi
 {
     public const MAKS_BARIS_PDF = 150;
     public const MAKS_SISWA_PDF = 15;
-    public const MAKS_BARIS_EXCEL = 3000;
+    public const MAKS_BARIS_EXCEL = 50000; // Pengaman waktu dan ruang disk, bukan batas Excel.
 
     public static function filter(Request $request): array
     {
