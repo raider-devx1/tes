@@ -184,10 +184,15 @@
                     Pengaturan Absensi
                 </button>
 
-                <button type="button" @click="cetakOpen=true"
+                <button type="button" @click="cetakFormat='pdf'; cetakOpen=true"
                         class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#cf202f] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                    Cetak Rekap
+                    Cetak Rekap PDF
+                </button>
+                <button type="button" @click="cetakFormat='excel'; cetakOpen=true"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-green-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-800">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+                    Ekspor Rekap Excel
                 </button>
                 <button type="button" @click="tambah()"
                         class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Tambah Absensi</button>
@@ -1270,13 +1275,13 @@
              x-transition.opacity
              class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
              @keydown.escape.window="cetakOpen=false">
-            <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl" @click.outside="cetakOpen=false">
+            <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl" @click.outside="cetakOpen=false">
                 <div class="mb-4 flex items-start justify-between gap-3">
-                    <h3 class="text-base font-bold text-gray-800">Cetak Rekap Absensi</h3>
+                    <h3 class="text-base font-bold text-gray-800" x-text="cetakFormat === 'excel' ? 'Ekspor Rekap Excel' : 'Cetak Rekap PDF'">Cetak Rekap PDF</h3>
                     <button type="button" @click="cetakOpen=false" class="rounded-lg px-2 py-1 text-lg font-bold text-gray-400 hover:bg-gray-100">&times;</button>
                 </div>
                 <p class="mb-4 text-xs text-gray-500">Rekap mencakup siswa PKL aktif yang belum diarsipkan. Filter berikut berlaku untuk PDF dan Excel, terpisah dari filter tabel. PDF maksimal 150 baris dan 15 siswa; Excel maksimal 3.000 baris. Jika melebihi batas, pilih filter lalu ekspor per bagian.</p>
-                <form method="GET" action="{{ route('cetak.absensi.semua') }}" target="_blank" class="space-y-3">
+                <form method="GET" action="{{ route('cetak.absensi.semua') }}" data-pdf-url="{{ route('cetak.absensi.semua') }}" data-excel-url="{{ route('admin.monitoring.absensi.excel') }}" :action="cetakFormat === 'excel' ? $el.dataset.excelUrl : $el.dataset.pdfUrl" target="_blank" class="space-y-3">
                     <div>
                         <label class="mb-1 block text-xs font-semibold text-gray-600" for="rekap-siswa">Siswa (opsional)</label>
                         <select id="rekap-siswa" name="siswa_id" class="w-full rounded-lg border-gray-200 text-sm focus:border-[#2563EB] focus:ring-[#2563EB]">
@@ -1308,8 +1313,7 @@
                         <input type="month" name="bulan" class="w-full rounded-lg border-gray-200 text-sm focus:border-[#2563EB] focus:ring-[#2563EB]">
                     </div>
                     <div class="flex gap-2 pt-2">
-                        <button type="submit" class="flex-1 rounded-lg bg-[#cf202f] px-4 py-2.5 text-sm font-bold text-white hover:opacity-90">Cetak PDF</button>
-                        <button type="submit" formaction="{{ route('admin.monitoring.absensi.excel') }}" class="flex-1 rounded-lg bg-green-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-800">Ekspor Excel</button>
+                        <button type="submit" :class="cetakFormat === 'excel' ? 'bg-green-700 hover:bg-green-800' : 'bg-[#cf202f] hover:opacity-90'" x-text="cetakFormat === 'excel' ? 'Ekspor Excel' : 'Cetak PDF'" class="flex-1 rounded-lg px-4 py-2.5 text-sm font-bold text-white">Cetak PDF</button>
                         <button type="button" @click="cetakOpen=false" class="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50">Batal</button>
                     </div>
                 </form>
@@ -1498,6 +1502,7 @@
                 detailData: {},
                 pengaturanOpen: false,
                 cetakOpen: false,
+                cetakFormat: 'pdf',
 
                 init() {
                     this.$watch('open',       () => this.kunciScroll());
