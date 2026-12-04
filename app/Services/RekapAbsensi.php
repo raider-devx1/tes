@@ -13,7 +13,7 @@ class RekapAbsensi
 {
     public const MAKS_BARIS_PDF = 150;
     public const MAKS_SISWA_PDF = 15;
-    public const MAKS_BARIS_EXCEL = 300; // Excel dengan gambar memakai lebih banyak memori.
+    public const MAKS_BARIS_EXCEL = 3000;
 
     public static function filter(Request $request): array
     {
