@@ -78,10 +78,8 @@ class AbsensiExport
         ], true);
 
         $baris = 1;
-        // lazyById mengambil bagian kecil dan eager-load relasi per bagian.
-        // Urut berdasarkan ID absensi agar pagination stabil tanpa OFFSET.
-        $query = RekapAbsensi::query($this->filter)->with(['siswa.perusahaan', 'siswa.guru']);
-        foreach ($query->lazyById(self::CHUNK, 'absensis.id', 'id') as $absensi) {
+        // Dibaca per bagian tanpa menumpuk semua baris di memori.
+        foreach ($this->dataTerurut() as $absensi) {
             ++$baris;
             abort_if($baris - 1 > RekapAbsensi::MAKS_BARIS_EXCEL, 422,
                 'Data bertambah dan melebihi batas Excel. Pilih filter lalu ekspor kembali.');
@@ -104,6 +102,63 @@ class AbsensiExport
         if (!$xml->endDocument() || $xml->flush() < 0) {
             throw new RuntimeException('Gagal menyelesaikan XML; periksa ruang disk sementara.');
         }
+    }
+
+    /**
+     * Nama A-Z, lalu siswa (ID membedakan nama yang sama), tanggal, dan ID
+     * absensi. Keyset menghindari OFFSET dan menjaga batas 500 baris per query.
+     * Urutan nama mengikuti collation database, seperti daftar siswa aplikasi.
+     */
+    private function dataTerurut(): \Generator
+    {
+        $dasar = RekapAbsensi::query($this->filter)
+            ->join('users as siswa_urut', 'siswa_urut.id', '=', 'absensis.siswa_id')
+            ->select('absensis.*', 'siswa_urut.name as nama_urut')
+            ->with(['siswa.perusahaan', 'siswa.guru'])
+            ->orderBy('siswa_urut.name')
+            ->orderBy('absensis.siswa_id')
+            ->orderBy('absensis.tanggal')
+            ->orderBy('absensis.id');
+
+        $akhir = null;
+        do {
+            $query = clone $dasar;
+            if ($akhir !== null) {
+                $query->where(function ($q) use ($akhir) {
+                    $q->where('siswa_urut.name', '>', $akhir['nama'])
+                        ->orWhere(function ($q) use ($akhir) {
+                            $q->where('siswa_urut.name', '=', $akhir['nama'])
+                                ->where(function ($q) use ($akhir) {
+                                    $q->where('absensis.siswa_id', '>', $akhir['siswa'])
+                                        ->orWhere(function ($q) use ($akhir) {
+                                            $q->where('absensis.siswa_id', '=', $akhir['siswa'])
+                                                ->where(function ($q) use ($akhir) {
+                                                    $q->where('absensis.tanggal', '>', $akhir['tanggal'])
+                                                        ->orWhere(function ($q) use ($akhir) {
+                                                            $q->where('absensis.tanggal', '=', $akhir['tanggal'])
+                                                                ->where('absensis.id', '>', $akhir['id']);
+                                                        });
+                                                });
+                                        });
+                                });
+                        });
+                });
+            }
+
+            $kelompok = $query->limit(self::CHUNK)->get();
+            foreach ($kelompok as $absensi) {
+                yield $absensi;
+            }
+            if ($kelompok->isNotEmpty()) {
+                $terakhir = $kelompok->last();
+                $akhir = [
+                    'nama' => $terakhir->nama_urut,
+                    'siswa' => $terakhir->siswa_id,
+                    'tanggal' => $terakhir->getRawOriginal('tanggal'),
+                    'id' => $terakhir->id,
+                ];
+            }
+        } while ($kelompok->count() === self::CHUNK);
     }
 
     private function tulisBaris(XMLWriter $xml, int $baris, array $nilai, bool $judul = false): void
