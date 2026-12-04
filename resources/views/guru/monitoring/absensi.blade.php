@@ -516,6 +516,7 @@
                         <input id="cetak-bulan" type="month" name="bulan" class="rounded-lg border-gray-200 text-sm">
                     </div>
                     <button type="submit" class="rounded-xl bg-[#cf202f] px-6 py-3 text-sm font-bold text-white hover:bg-[#a81824]">Cetak PDF</button>
+                    <button type="submit" name="unduh" value="1" formtarget="_self" class="rounded-xl bg-[#05b169] px-6 py-3 text-sm font-bold text-white hover:bg-[#049a5b]">Download Rekap PDF</button>
                 </form>
             </div>
 

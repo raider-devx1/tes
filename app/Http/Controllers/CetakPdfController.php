@@ -542,9 +542,15 @@ public function cetakAbsensiSemua()
     $pdf = Pdf::loadView('pdf.absensi', compact('lembar', 'pengaturan', 'filterInfo'))
               ->setPaper('a4', 'portrait');
 
-    $suffix = ($bulan ? '_'.$bulan : '').($kelas ? '_'.str_replace(' ', '', $kelas) : '').($status ? '_'.$status : '');
+    // Nama berkas hanya memakai karakter yang aman untuk header unduhan.
+    $kelasFile = $kelas ? \Illuminate\Support\Str::slug($kelas) : '';
+    $suffix = ($bulan ? '_'.$bulan : '').($kelasFile ? '_'.$kelasFile : '').($status ? '_'.$status : '');
+    $namaFile = 'Absensi_PKL_Rekap'.$suffix.'.pdf';
 
-    return $pdf->stream('Absensi_PKL_Rekap'.$suffix.'.pdf');
+    // Tombol Cetak tetap membuka PDF; tombol Download mengirim attachment.
+    return request()->boolean('unduh')
+        ? $pdf->download($namaFile)
+        : $pdf->stream($namaFile);
 }
 
    /**
