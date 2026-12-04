@@ -499,13 +499,24 @@
             <div class="rounded-2xl border-2 border-[#0047d6]/15 bg-white p-4 sm:p-6 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <h3 class="text-lg font-bold tracking-tight text-black">Rekap Absensi Murid Bimbingan</h3>
-                    <p class="text-xs font-medium text-[#5b616e]">Tombol <span class="font-bold text-black">Cetak Semua PDF</span> mencetak rekap absensi seluruh siswa bimbingan Anda (1 siswa per halaman).</p>
+                    <p class="text-xs font-medium text-[#5b616e]">PDF maksimal 150 baris dan 15 siswa. Jika terlalu besar, pilih siswa dan bulan, lalu cetak per bagian.</p>
                 </div>
-                <a href="{{ route('cetak.absensi.semua') }}" target="_blank" rel="noopener"
-                   class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#cf202f] px-6 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-[#a81824] focus:outline-none focus:ring-4 focus:ring-[#cf202f]/30 shrink-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
-                    Cetak Semua PDF
-                </a>
+                <form method="GET" action="{{ route('cetak.absensi.semua') }}" target="_blank" class="flex flex-wrap items-end gap-2">
+                    <div>
+                        <label for="cetak-siswa" class="block text-xs font-bold">Siswa</label>
+                        <select id="cetak-siswa" name="siswa_id" class="rounded-lg border-gray-200 text-sm">
+                            <option value="">Semua siswa</option>
+                            @foreach($siswas as $s)
+                                <option value="{{ $s->id }}">{{ $s->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="cetak-bulan" class="block text-xs font-bold">Bulan</label>
+                        <input id="cetak-bulan" type="month" name="bulan" class="rounded-lg border-gray-200 text-sm">
+                    </div>
+                    <button type="submit" class="rounded-xl bg-[#cf202f] px-6 py-3 text-sm font-bold text-white hover:bg-[#a81824]">Cetak PDF</button>
+                </form>
             </div>
 
             {{-- ===== FILTER ===== --}}

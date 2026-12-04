@@ -8,6 +8,7 @@ use App\Http\Controllers\CetakPdfController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DokumenController;
 use App\Http\Controllers\EvaluasiController;
+use App\Http\Controllers\EksporAbsensiController;
 use App\Http\Controllers\GuruController;
 use App\Http\Controllers\GuruPembimbingController;
 use App\Http\Controllers\HariLiburController;
@@ -73,6 +74,7 @@ Route::get('/cetak/absensi-semua', [CetakPdfController::class, 'cetakAbsensiSemu
     // 1. ADMIN
     // ============================================================
     Route::middleware(['role:admin'])->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/monitoring/absensi/ekspor-excel', [EksporAbsensiController::class, 'excel'])->name('monitoring.absensi.excel');
         Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
 
         // ---- PENGATURAN: TANGGAL MERAH (HARI LIBUR) ----

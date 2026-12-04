@@ -1275,8 +1275,17 @@
                     <h3 class="text-base font-bold text-gray-800">Cetak Rekap Absensi</h3>
                     <button type="button" @click="cetakOpen=false" class="rounded-lg px-2 py-1 text-lg font-bold text-gray-400 hover:bg-gray-100">&times;</button>
                 </div>
-                <p class="mb-4 text-xs text-gray-500">Cetak rekap kehadiran seluruh siswa dalam satu PDF. Gunakan filter di bawah untuk membatasi per kelas dan/atau status kehadiran.</p>
+                <p class="mb-4 text-xs text-gray-500">Rekap mencakup siswa PKL aktif yang belum diarsipkan. Filter berikut berlaku untuk PDF dan Excel, terpisah dari filter tabel. PDF maksimal 150 baris dan 15 siswa; Excel maksimal 3.000 baris. Jika melebihi batas, pilih filter lalu ekspor per bagian.</p>
                 <form method="GET" action="{{ route('cetak.absensi.semua') }}" target="_blank" class="space-y-3">
+                    <div>
+                        <label class="mb-1 block text-xs font-semibold text-gray-600" for="rekap-siswa">Siswa (opsional)</label>
+                        <select id="rekap-siswa" name="siswa_id" class="w-full rounded-lg border-gray-200 text-sm focus:border-[#2563EB] focus:ring-[#2563EB]">
+                            <option value="">Semua Siswa Aktif</option>
+                            @foreach($siswaJam->where('status_pkl', 'aktif') as $s)
+                                <option value="{{ $s->id }}">{{ $s->name }} — {{ $s->kelas }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div>
                         <label class="mb-1 block text-xs font-semibold text-gray-600">Kelas</label>
                         <select name="kelas" class="w-full rounded-lg border-gray-200 text-sm focus:border-[#2563EB] focus:ring-[#2563EB]">
@@ -1300,6 +1309,7 @@
                     </div>
                     <div class="flex gap-2 pt-2">
                         <button type="submit" class="flex-1 rounded-lg bg-[#cf202f] px-4 py-2.5 text-sm font-bold text-white hover:opacity-90">Cetak PDF</button>
+                        <button type="submit" formaction="{{ route('admin.monitoring.absensi.excel') }}" class="flex-1 rounded-lg bg-green-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-800">Ekspor Excel</button>
                         <button type="button" @click="cetakOpen=false" class="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50">Batal</button>
                     </div>
                 </form>

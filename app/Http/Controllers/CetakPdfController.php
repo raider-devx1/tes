@@ -9,6 +9,7 @@ use App\Models\Nilai;
 use App\Models\Observasi;
 use App\Models\Pengaturan;
 use App\Models\PeriodePkl;
+use App\Services\RekapAbsensi;
 use Carbon\Carbon;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -446,31 +447,6 @@ private function rekapAbsensi($absensis): array
     ];
 }
 
-/** Bangun data lembar absensi: 1 siswa = 1 lembar, semua absensi jadi baris bernomor urut. */
-private function buildAbsensiLembar(User $siswa, ?string $bulan = null, ?string $status = null): array
-{
-    $query = Absensi::where('siswa_id', $siswa->id);
-
-    // $bulan format: YYYY-MM
-    if ($bulan) {
-        $query->whereYear('tanggal', substr($bulan, 0, 4))
-              ->whereMonth('tanggal', substr($bulan, 5, 2));
-    }
-
-    // Filter berdasarkan status kehadiran (Hadir/Izin/Sakit/Alpha).
-    if ($status) {
-        $query->where('status', $status);
-    }
-
-    $absensis = $query->orderBy('tanggal', 'asc')->get();
-
-    return [
-        'siswa'    => $siswa,
-        'absensis' => $absensis,
-        'rekap'    => $this->rekapAbsensi($absensis),
-    ];
-}
-
 public function cetakAbsensi($siswa_id = null)
 {
     $siswa = $this->resolveSiswa($siswa_id);
@@ -489,7 +465,10 @@ public function cetakAbsensi($siswa_id = null)
     }
     // Tanpa filter -> semua absensi siswa (tombol "Cetak Semua PDF")
 
-    $absensis = $query->orderBy('tanggal', 'asc')->get();
+    // Batasi sebelum DomPDF merender; jangan diam-diam memotong laporan.
+    $absensis = $query->orderBy('tanggal', 'asc')->limit(RekapAbsensi::MAKS_BARIS_PDF + 1)->get();
+    abort_if($absensis->count() > RekapAbsensi::MAKS_BARIS_PDF, 422,
+        'Data terlalu banyak untuk satu PDF (maksimal '.RekapAbsensi::MAKS_BARIS_PDF.' baris). Pilih bulan atau cetak per bagian.');
 
     abort_if(
         (request()->filled('absensi_id') || request()->filled('bulan')) && $absensis->isEmpty(),
@@ -525,39 +504,32 @@ public function cetakAbsensiSemua()
         abort(403, 'Akses ditolak.');
     }
 
-    // Filter opsional dari halaman admin/guru:
-    //  - bulan  (YYYY-MM)
-    //  - kelas  (rekap per kelas)
-    //  - status (rekap berdasarkan status kehadiran: Hadir/Izin/Sakit/Alpha)
-    $bulan  = request()->filled('bulan')  ? request('bulan')  : null;
-    $kelas  = request()->filled('kelas')  ? request('kelas')  : null;
-    $status = request()->filled('status') ? request('status') : null;
+    $filter = RekapAbsensi::filter(request());
+    $bulan = $filter['bulan'] ?? null;
+    $kelas = $filter['kelas'] ?? null;
+    $status = $filter['status'] ?? null;
 
-    $query = User::siswa()
-        ->where('status_pkl', 'aktif')
-        ->with(['perusahaan', 'guru']);
+    // Satu query absensi dan eager loading menggantikan query per siswa (N+1).
+    // Ambil satu baris lebih untuk mendeteksi kelebihan tanpa memotong hasil.
+    $absensis = RekapAbsensi::query($filter, $user->role === 'guru_pembimbing' ? (int) $user->id : null)
+        ->with(['siswa.perusahaan', 'siswa.guru'])
+        ->orderBy('siswa_id')->orderBy('tanggal')->orderBy('id')
+        ->limit(RekapAbsensi::MAKS_BARIS_PDF + 1)->get();
 
-    if ($user->role === 'guru_pembimbing') {
-        $query->where('guru_id', $user->id);
-    }
+    abort_if($absensis->isEmpty(), 404, 'Tidak ada data absensi untuk dicetak.');
+    abort_if($absensis->count() > RekapAbsensi::MAKS_BARIS_PDF, 422,
+        'Data terlalu banyak untuk satu PDF (maksimal '.RekapAbsensi::MAKS_BARIS_PDF.' baris). Pilih siswa, bulan, kelas, atau status; admin juga dapat menggunakan ekspor Excel.');
+    $perSiswa = $absensis->groupBy('siswa_id');
+    abort_if($perSiswa->count() > RekapAbsensi::MAKS_SISWA_PDF, 422,
+        'Terlalu banyak siswa untuk satu PDF (maksimal '.RekapAbsensi::MAKS_SISWA_PDF.' siswa). Pilih siswa, bulan, kelas, atau status; admin juga dapat menggunakan ekspor Excel.');
 
-    // Filter cetak rekap per kelas.
-    if ($kelas) {
-        $query->where('kelas', $kelas);
-    }
-
-    $siswas = $query->orderBy('name')->get();
-
-    // Hanya sertakan siswa yang punya absensi (1 siswa = 1 halaman)
-    $lembar = [];
-    foreach ($siswas as $siswa) {
-        $data = $this->buildAbsensiLembar($siswa, $bulan, $status);
-        if ($data['absensis']->isNotEmpty()) {
-            $lembar[] = $data;
-        }
-    }
-
-    abort_if(empty($lembar), 404, 'Tidak ada data absensi untuk dicetak.');
+    $lembar = $perSiswa->map(function ($baris) {
+        return [
+            'siswa' => $baris->first()->siswa,
+            'absensis' => $baris->values(),
+            'rekap' => $this->rekapAbsensi($baris),
+        ];
+    })->sortBy(fn ($data) => $data['siswa']->name, SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
 
     $pengaturan = $this->getPengaturan();
     // Info filter untuk ditampilkan pada header PDF.
