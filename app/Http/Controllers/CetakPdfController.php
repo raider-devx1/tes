@@ -286,12 +286,18 @@ class CetakPdfController extends Controller
         }
 
         $observasi = $query->orderBy('hari_tanggal', 'asc')->get();
+        abort_if(request()->filled('observasi_id') && $observasi->isEmpty(), 404, 'Observasi tidak ditemukan.');
 
         // Tiap observasi = 1 lembar (1 halaman)
         $lembar = $observasi->map(fn ($obs) => $this->buildObservasiLembar($obs))->all();
 
         $pdf = Pdf::loadView('pdf.observasi', ['lembar' => $lembar])->setPaper('a4', 'portrait');
-        return $pdf->stream('Lembar_Observasi_PKL_'.$siswa->name.'.pdf');
+        // Nama aman untuk header unduhan; sertakan ID observasi jika diminta.
+        $nama = \Illuminate\Support\Str::slug($siswa->name) ?: 'siswa-'.$siswa->id;
+        $idObservasi = request()->filled('observasi_id') && $observasi->isNotEmpty()
+            ? '_'.$observasi->first()->id : '';
+        $namaFile = 'Lembar_Observasi_PKL_'.$nama.$idObservasi.'.pdf';
+        return request()->boolean('unduh') ? $pdf->download($namaFile) : $pdf->stream($namaFile);
     }
 
     // ====== 3b. OBSERVASI - CETAK SEMUA (semua siswa bimbingan, 1 observasi 1 halaman) ======
@@ -320,7 +326,8 @@ class CetakPdfController extends Controller
         $lembar = $observasi->map(fn ($obs) => $this->buildObservasiLembar($obs))->all();
 
         $pdf = Pdf::loadView('pdf.observasi', ['lembar' => $lembar])->setPaper('a4', 'portrait');
-        return $pdf->stream('Lembar_Observasi_PKL_Semua.pdf');
+        $namaFile = 'Lembar_Observasi_PKL_Semua.pdf';
+        return request()->boolean('unduh') ? $pdf->download($namaFile) : $pdf->stream($namaFile);
     }
 
     // ====== 4. NILAI (FK: user_id) ======

@@ -84,13 +84,19 @@
                         <h3 class="text-lg font-bold tracking-tight text-black">Lembar Observasi Siswa Bimbingan</h3>
                         <p class="text-xs font-medium text-[#5b616e]">Buat draf &rarr; cetak &rarr; minta paraf instruktur &amp; guru &rarr; <span class="font-bold text-black">Ajukan</span> (unggah foto). @if($isWakasek)Karena Anda Wakasek, pengajuan langsung <span class="font-bold text-black">tervalidasi</span>.@else Lembar lalu berstatus <span class="font-bold text-black">menunggu divalidasi</span> oleh Wakasek. Setelah divalidasi, hasil cetak menampilkan <span class="font-bold text-black">SUDAH DIVALIDASI</span>.@endif</p>
                     </div>
-                    <a href="{{ route('cetak.observasi.semua') }}" target="_blank"
-                       class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#cf202f] px-6 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-[#a81824] focus:outline-none focus:ring-4 focus:ring-[#cf202f]/30 shrink-0">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/>
-                        </svg>
-                        Cetak Semua PDF
-                    </a>
+                    <div class="flex flex-col gap-2 sm:flex-row">
+                        <a href="{{ route('cetak.observasi.semua') }}" target="_blank" rel="noopener"
+                           class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#cf202f] px-6 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-[#a81824] focus:outline-none focus:ring-4 focus:ring-[#cf202f]/30 shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/>
+                            </svg>
+                            Cetak Semua PDF
+                        </a>
+                        <a href="{{ route('cetak.observasi.semua', ['unduh' => 1]) }}"
+                           class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#05b169] px-6 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-[#049a5b]">
+                            Download Semua PDF
+                        </a>
+                    </div>
                 </div>
 
                 <form method="GET" action="{{ route('guru.observasi.index') }}" class="mb-6">
@@ -266,8 +272,12 @@
                                         @endif
                                     </td>
                                     <td class="px-4 py-3 text-center">
-                                        <a href="{{ route('cetak.observasi', ['siswa_id' => $obs->user_id, 'observasi_id' => $obs->id]) }}" target="_blank"
-                                           class="inline-flex items-center rounded-full bg-[#0047d6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0038aa]">PDF</a>
+                                        <div class="flex flex-wrap items-center justify-center gap-2">
+                                            <a href="{{ route('cetak.observasi', ['siswa_id' => $obs->user_id, 'observasi_id' => $obs->id]) }}" target="_blank" rel="noopener"
+                                               class="inline-flex items-center rounded-full bg-[#0047d6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0038aa]">PDF</a>
+                                            <a href="{{ route('cetak.observasi', ['siswa_id' => $obs->user_id, 'observasi_id' => $obs->id, 'unduh' => 1]) }}"
+                                               class="inline-flex items-center rounded-full bg-[#05b169] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#049457]">Download PDF</a>
+                                        </div>
                                     </td>
                                     <td class="px-4 py-3 text-center">
                                         <div class="flex flex-col items-center justify-center gap-2">
@@ -500,13 +510,17 @@
                                                 class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#05b169] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#049457]">
                                             {{ $aksiLabel }}
                                         </button>
-                                        <div class="flex gap-2">
+                                        <div class="flex flex-wrap gap-2">
                                             <a href="{{ route('cetak.observasi', ['siswa_id' => $obs->user_id, 'observasi_id' => $obs->id]) }}" target="_blank"
                                                class="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0047d6] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-[#0038aa]">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/>
                                                 </svg>
                                                 Cetak PDF
+                                            </a>
+                                            <a href="{{ route('cetak.observasi', ['siswa_id' => $obs->user_id, 'observasi_id' => $obs->id, 'unduh' => 1]) }}"
+                                               class="flex flex-1 min-w-[100px] items-center justify-center rounded-xl bg-[#05b169] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-[#049457]">
+                                                Download PDF
                                             </a>
                                             <a href="{{ route('guru.observasi.edit', $obs->id) }}"
                                                class="flex flex-1 items-center justify-center rounded-xl bg-[#0047d6]/10 px-3 py-2.5 text-xs font-bold text-[#0047d6] transition hover:bg-[#0047d6]/20">
